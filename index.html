@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CineBond — Watch Movies Together, Miles Apart</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Ambient Background Glow -->
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="glow-orb orb-1"></div>
+    <div class="glow-orb orb-2"></div>
+  </div>
+
+  <!-- Join / Create Room Modal -->
+  <div id="joinModal" class="modal-backdrop open" role="dialog" aria-modal="true" aria-labelledby="joinTitle">
+    <div class="join-card glass-panel">
+      <div class="join-brand">
+        <div class="brand-badge">🎬</div>
+        <div>
+          <h1 id="joinTitle">CineBond</h1>
+          <p class="subtitle">Private movie theater for long-distance friends</p>
+        </div>
+      </div>
+
+      <form id="joinForm" class="join-form">
+        <div class="field-group">
+          <label for="inputName">Your Name</label>
+          <input id="inputName" type="text" maxlength="28" placeholder="e.g. Maya or Alex" required autocomplete="nickname" />
+        </div>
+
+        <div class="field-group">
+          <label>Pick Your Badge Color</label>
+          <div id="colorSwatches" class="color-swatches" role="radiogroup" aria-label="Avatar color">
+            <button type="button" class="swatch active" data-color="#ff7a59" style="--swatch:#ff7a59" aria-label="Coral"></button>
+            <button type="button" class="swatch" data-color="#f59e0b" style="--swatch:#f59e0b" aria-label="Amber"></button>
+            <button type="button" class="swatch" data-color="#10b981" style="--swatch:#10b981" aria-label="Emerald"></button>
+            <button type="button" class="swatch" data-color="#38bdf8" style="--swatch:#38bdf8" aria-label="Sky"></button>
+            <button type="button" class="swatch" data-color="#a78bfa" style="--swatch:#a78bfa" aria-label="Violet"></button>
+            <button type="button" class="swatch" data-color="#f472b6" style="--swatch:#f472b6" aria-label="Rose"></button>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label for="inputRoom">Room Code</label>
+          <div class="room-input-row">
+            <input id="inputRoom" type="text" maxlength="24" placeholder="e.g. MOON-742" required />
+            <button id="btnGenRoom" type="button" class="btn btn-secondary" title="Generate new room code">New Code</button>
+          </div>
+          <span class="field-hint">Share the same room code or invite link with your friend to watch together.</span>
+        </div>
+
+        <div class="join-toggles">
+          <label class="toggle-chip">
+            <input id="joinCamToggle" type="checkbox" />
+            <span>📹 Start with Camera On</span>
+          </label>
+          <label class="toggle-chip">
+            <input id="joinMicToggle" type="checkbox" />
+            <span>🎙️ Start with Mic On</span>
+          </label>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-lg">Enter Movie Room →</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Main Cinema Application -->
+  <div id="appShell" class="app-shell hidden">
+    <!-- Top Bar -->
+    <header class="topbar glass-panel">
+      <div class="topbar-left">
+        <div class="logo-wrap">
+          <span class="logo-icon">🎬</span>
+          <span class="logo-text">CineBond</span>
+        </div>
+
+        <div class="room-pill" title="Current room code">
+          <span class="room-label">ROOM</span>
+          <code id="displayRoomCode">----</code>
+          <button id="btnCopyInvite" type="button" class="icon-mini-btn" title="Copy invite link">
+            📋 Copy Link
+          </button>
+        </div>
+
+        <div id="connBadge" class="conn-badge connecting" title="Connection status">
+          <span class="status-dot"></span>
+          <span id="connText">Connecting...</span>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button id="btnOpenMovieModal" type="button" class="btn btn-accent">
+          🎥 Choose Movie
+        </button>
+        <button id="btnCountdown" type="button" class="btn btn-secondary" title="3-2-1 synchronized countdown">
+          ⏱️ 3-2-1 Start
+        </button>
+        <button id="btnTheaterMode" type="button" class="btn btn-ghost" title="Toggle theater mode">
+          🖥️ Theater
+        </button>
+        <button id="btnLeaveRoom" type="button" class="btn btn-danger-ghost" title="Leave room">
+          Leave
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="workspace">
+      <!-- Left / Center Stage -->
+      <section class="cinema-column">
+        <!-- Movie Player Card -->
+        <div class="player-card glass-panel">
+          <div class="player-header">
+            <div class="now-playing">
+              <span id="sourceBadge" class="source-badge">URL</span>
+              <h2 id="movieTitle" class="movie-title">Big Buck Bunny (Sample Movie)</h2>
+            </div>
+            <div class="player-header-actions">
+              <span id="watchTogetherTimer" class="watch-timer" title="Time together in this room">🍿 00:00 together</span>
+              <button id="btnSyncNow" type="button" class="btn btn-xs btn-secondary" title="Re-sync timestamp with room">
+                🔄 Sync
+              </button>
+            </div>
+          </div>
+
+          <!-- Video Viewport -->
+          <div id="playerStage" class="player-stage">
+            <video id="movieVideo" playsinline preload="metadata" crossorigin="anonymous"></video>
+            <div id="youtubeWrapper" class="youtube-wrapper hidden">
+              <div id="youtubePlayer"></div>
+            </div>
+            <video id="remoteScreenVideo" class="hidden" autoplay playsinline></video>
+
+            <!-- Local file prompt overlay if peer loaded a local file -->
+            <div id="localFileOverlay" class="stage-overlay hidden">
+              <div class="overlay-card">
+                <h3>📂 Local File Mode</h3>
+                <p id="localFileMessage">A friend loaded a local video file. Select the same video file on your device to watch in sync, or ask them to screen-share it!</p>
+                <div class="overlay-actions">
+                  <button id="btnOverlayPickFile" type="button" class="btn btn-primary">Select Local Video File</button>
+                  <button id="btnOverlayScreenShare" type="button" class="btn btn-secondary">Stream My Screen Instead</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Countdown Overlay -->
+            <div id="countdownOverlay" class="countdown-overlay hidden" aria-live="polite">
+              <div id="countdownNumber" class="countdown-number">3</div>
+              <div id="countdownSub" class="countdown-sub">Starting together...</div>
+            </div>
+
+            <!-- Floating Emoji Reactions -->
+            <div id="reactionLayer" class="reaction-layer" aria-hidden="true"></div>
+
+            <!-- Drag & Drop Video Overlay -->
+            <div id="dropHintOverlay" class="drop-hint-overlay hidden">
+              <div class="drop-hint-box">⬆️ Drop video file to upload &amp; watch on both sides</div>
+            </div>
+          </div>
+
+          <!-- Synchronized Player Controls -->
+          <div id="playerControls" class="player-controls">
+            <button id="btnPlayPause" type="button" class="ctrl-btn" title="Play / Pause (Space)" aria-label="Play or pause">
+              ▶
+            </button>
+
+            <span id="timeDisplay" class="time-display">00:00 / 00:00</span>
+
+            <input id="seekBar" class="seek-bar" type="range" min="0" max="1000" value="0" aria-label="Seek video" />
+
+            <div class="volume-wrap">
+              <button id="btnMuteMovie" type="button" class="ctrl-btn" title="Mute / Unmute movie" aria-label="Mute movie">
+                🔊
+              </button>
+              <input id="movieVolume" class="vol-slider" type="range" min="0" max="1" step="0.02" value="0.85" aria-label="Movie volume" />
+            </div>
+
+            <select id="playbackRate" class="rate-select" title="Playback speed" aria-label="Playback speed">
+              <option value="0.5">0.5x</option>
+              <option value="0.75">0.75x</option>
+              <option value="1" selected>1x</option>
+              <option value="1.25">1.25x</option>
+              <option value="1.5">1.5x</option>
+              <option value="2">2x</option>
+            </select>
+
+            <button id="btnFullscreen" type="button" class="ctrl-btn" title="Fullscreen" aria-label="Fullscreen">
+              ⛶
+            </button>
+          </div>
+
+          <!-- Reaction & Quick Source Bar -->
+          <div class="reaction-strip">
+            <div class="reaction-buttons" aria-label="Send live reaction">
+              <span class="strip-label">React:</span>
+              <button type="button" class="react-btn" data-emoji="❤️">❤️</button>
+              <button type="button" class="react-btn" data-emoji="😂">😂</button>
+              <button type="button" class="react-btn" data-emoji="🍿">🍿</button>
+              <button type="button" class="react-btn" data-emoji="😮">😮</button>
+              <button type="button" class="react-btn" data-emoji="😭">😭</button>
+              <button type="button" class="react-btn" data-emoji="🔥">🔥</button>
+            </div>
+
+            <div class="quick-actions">
+              <button id="btnQuickUpload" type="button" class="btn btn-xs btn-accent">⬆️ Upload Movie</button>
+              <button id="btnQuickLocalFile" type="button" class="btn btn-xs btn-ghost">📂 Local Sync</button>
+              <button id="btnQuickScreenMovie" type="button" class="btn btn-xs btn-ghost">🖥️ Stream Tab</button>
+              <input id="hiddenFileInput" type="file" accept="video/*" class="hidden" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Video Call & Camera Dock -->
+        <section class="video-dock glass-panel" aria-label="Friends Camera and Voice Call">
+          <div class="dock-header">
+            <div class="dock-title">
+              <span>📹 FaceTime / Video Call</span>
+              <span id="peerCountPill" class="pill-count">1 in room</span>
+            </div>
+
+            <div class="dock-controls">
+              <button id="btnToggleCam" type="button" class="btn btn-media off" title="Switch camera on or off">
+                <span class="media-icon">📷</span>
+                <span class="media-label">Camera Off</span>
+              </button>
+              <button id="btnToggleMic" type="button" class="btn btn-media off" title="Switch microphone on or off">
+                <span class="media-icon">🔇</span>
+                <span class="media-label">Mic Off</span>
+              </button>
+              <button id="btnToggleScreen" type="button" class="btn btn-media off" title="Share screen or movie tab with audio">
+                <span class="media-icon">🖥️</span>
+                <span class="media-label">Share Screen</span>
+              </button>
+              <button id="btnDevices" type="button" class="btn btn-xs btn-ghost" title="Camera and microphone settings">
+                ⚙️ Devices
+              </button>
+            </div>
+          </div>
+
+          <div id="videoGrid" class="video-grid">
+            <!-- Local Video Tile -->
+            <div id="localVideoTile" class="video-tile local-tile">
+              <video id="localVideo" class="hidden" autoplay muted playsinline></video>
+              <div id="localAvatarPlaceholder" class="tile-placeholder">
+                <div id="localAvatarCircle" class="avatar-circle">Y</div>
+                <span class="cam-off-hint">Camera is off</span>
+              </div>
+              <div class="tile-footer">
+                <span class="tile-name" id="localTileName">You</span>
+                <div class="tile-badges">
+                  <span id="localCamBadge" class="mini-badge off" title="Camera status">📷</span>
+                  <span id="localMicBadge" class="mini-badge off" title="Microphone status">🔇</span>
+                </div>
+              </div>
+            </div>
+            <!-- Remote peer tiles are injected here -->
+          </div>
+        </section>
+      </section>
+
+      <!-- Right Sidebar: Chat & Room Queue -->
+      <aside id="sidebar" class="sidebar glass-panel">
+        <div class="sidebar-tabs" role="tablist">
+          <button id="tabChat" type="button" class="tab-btn active" role="tab" aria-selected="true">
+            💬 Chat <span id="unreadBadge" class="unread-badge hidden">0</span>
+          </button>
+          <button id="tabRoom" type="button" class="tab-btn" role="tab" aria-selected="false">
+            👥 Friends &amp; Queue <span id="friendsTabCount" class="tab-count">1</span>
+          </button>
+        </div>
+
+        <!-- Chat Panel -->
+        <div id="panelChat" class="tab-panel active">
+          <div id="chatMessages" class="chat-messages" aria-live="polite"></div>
+          <div id="typingIndicator" class="typing-indicator hidden"></div>
+
+          <div class="chat-composer">
+            <div class="quick-emojis">
+              <button type="button" class="emoji-chip" data-insert="🍿">🍿</button>
+              <button type="button" class="emoji-chip" data-insert="❤️">❤️</button>
+              <button type="button" class="emoji-chip" data-insert="😂">😂</button>
+              <button type="button" class="emoji-chip" data-insert="🥺">🥺</button>
+              <button type="button" class="emoji-chip" data-insert="😭">😭</button>
+              <button type="button" class="emoji-chip" data-insert="🙌">🙌</button>
+            </div>
+            <form id="chatForm" class="chat-form">
+              <input id="chatInput" type="text" maxlength="1500" placeholder="Message your friend..." autocomplete="off" />
+              <button type="submit" class="btn btn-primary btn-send">Send</button>
+            </form>
+          </div>
+        </div>
+
+        <!-- Friends & Queue Panel -->
+        <div id="panelRoom" class="tab-panel">
+          <div class="room-section">
+            <div class="section-head">
+              <h3>In This Theater</h3>
+              <label id="hostControlsWrap" class="host-toggle hidden" title="Allow all friends to play/pause/seek">
+                <input id="chkOpenControls" type="checkbox" checked />
+                <span>Everyone controls video</span>
+              </label>
+            </div>
+            <ul id="friendsList" class="friends-list"></ul>
+          </div>
+
+          <div class="room-section queue-section">
+            <div class="section-head">
+              <h3>Up Next Queue</h3>
+              <button id="btnAddQueueFromModal" type="button" class="btn btn-xs btn-secondary">+ Add Movie</button>
+            </div>
+            <ul id="queueList" class="queue-list">
+              <li class="empty-queue">No movies queued yet. Add a URL or YouTube link!</li>
+            </ul>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Choose Movie Modal -->
+  <div id="movieModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="movieModalTitle">
+    <div class="modal-card glass-panel">
+      <div class="modal-head">
+        <h2 id="movieModalTitle">🎥 Choose What to Watch</h2>
+        <button id="btnCloseMovieModal" type="button" class="icon-close" aria-label="Close">✕</button>
+      </div>
+
+      <div class="modal-tabs">
+        <button type="button" class="modal-tab active" data-mtab="upload">⬆️ Upload Video</button>
+        <button type="button" class="modal-tab" data-mtab="url">🔗 Video URL / YouTube</button>
+        <button type="button" class="modal-tab" data-mtab="samples">🎞️ Free Sample Movies</button>
+        <button type="button" class="modal-tab" data-mtab="local">📂 Local File / Stream</button>
+      </div>
+
+      <div id="mtab-upload" class="mtab-panel active">
+        <form id="uploadForm" class="modal-form">
+          <div id="uploadDropzone" class="upload-dropzone" tabindex="0" role="button" aria-label="Choose or drop video file">
+            <div class="upload-icon">🎬</div>
+            <div class="upload-copy">
+              <strong id="uploadSelectedName">Drop a video or movie here, or click to browse</strong>
+              <span id="uploadSelectedMeta">MP4, WebM, MOV, MKV up to 2 GB — both friends watch together in sync</span>
+            </div>
+            <input id="uploadFileInput" type="file" accept="video/*,.mkv,.mp4,.webm,.mov,.m4v,.avi" class="hidden" />
+          </div>
+
+          <div class="field-group">
+            <label for="inputUploadTitle">Movie Title (optional)</label>
+            <input id="inputUploadTitle" type="text" maxlength="120" placeholder="Auto-filled from file name" />
+          </div>
+
+          <div id="uploadProgressWrap" class="upload-progress-wrap hidden">
+            <div class="upload-progress-head">
+              <span id="uploadProgressText">Uploading... 0%</span>
+              <button id="btnCancelUpload" type="button" class="btn btn-xs btn-danger-ghost">Cancel</button>
+            </div>
+            <div class="upload-progress-track">
+              <div id="uploadProgressBar" class="upload-progress-bar"></div>
+            </div>
+          </div>
+
+          <div class="modal-form-actions">
+            <button id="btnUploadWatchNow" type="submit" class="btn btn-primary">⬆️ Upload &amp; Watch Together</button>
+            <button id="btnUploadToQueue" type="button" class="btn btn-secondary">+ Upload to Queue</button>
+          </div>
+        </form>
+      </div>
+
+      <div id="mtab-url" class="mtab-panel">
+        <form id="movieUrlForm" class="modal-form">
+          <div class="field-group">
+            <label for="inputMovieUrl">YouTube Link or Direct Video URL (.mp4, .webm)</label>
+            <input id="inputMovieUrl" type="url" placeholder="https://www.youtube.com/watch?v=... or https://.../movie.mp4" required />
+          </div>
+          <div class="field-group">
+            <label for="inputMovieTitle">Movie Title (optional)</label>
+            <input id="inputMovieTitle" type="text" maxlength="120" placeholder="e.g. Friday Night Movie" />
+          </div>
+          <div class="modal-form-actions">
+            <button type="submit" class="btn btn-primary">▶ Load &amp; Watch Now</button>
+            <button id="btnAddToQueue" type="button" class="btn btn-secondary">+ Add to Queue</button>
+          </div>
+        </form>
+      </div>
+
+      <div id="mtab-samples" class="mtab-panel">
+        <p class="modal-note">Pick an instant open-source film to test synchronized playback with your friend right away:</p>
+        <div id="sampleGrid" class="sample-grid"></div>
+      </div>
+
+      <div id="mtab-local" class="mtab-panel">
+        <div class="local-options">
+          <div class="local-option-card">
+            <h4>🖥️ Stream Your Movie Tab / Window (Recommended)</h4>
+            <p>Already have a movie playing in VLC, Netflix/Prime tab, or browser? Stream it live with audio directly to your friend via WebRTC.</p>
+            <button id="btnModalScreenShare" type="button" class="btn btn-primary">Start Screen / Tab Stream</button>
+          </div>
+          <div class="local-option-card">
+            <h4>📂 Watch Matching Local Files in Sync</h4>
+            <p>If both of you downloaded the same movie file, pick it on each device and play/pause/seek stay synchronized!</p>
+            <button id="btnModalPickFile" type="button" class="btn btn-secondary">Choose Video File from PC</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Device Settings Modal -->
+  <div id="deviceModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="deviceModalTitle">
+    <div class="modal-card modal-card-sm glass-panel">
+      <div class="modal-head">
+        <h2 id="deviceModalTitle">⚙️ Camera &amp; Mic Settings</h2>
+        <button id="btnCloseDeviceModal" type="button" class="icon-close" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-form">
+        <div class="field-group">
+          <label for="selectCamera">Camera</label>
+          <select id="selectCamera"></select>
+        </div>
+        <div class="field-group">
+          <label for="selectMic">Microphone</label>
+          <select id="selectMic"></select>
+        </div>
+        <div class="modal-form-actions">
+          <button id="btnApplyDevices" type="button" class="btn btn-primary">Apply Devices</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
